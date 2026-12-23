@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SatuGenggam</title>
+<style>
+:root{color-scheme:light;--bg:#f2f6f4;--card:#fff;--ink:#14231d;--muted:#5d6e66;--line:#d6e2dc;--brand:#0b7a53;--on:#fff}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0e1713;--card:#18261f;--ink:#e8f2ed;--muted:#9db3a8;--line:#2b3f35;--brand:#4fd1a0;--on:#062016}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:16px}
+[hidden]{display:none!important}
+h1{font-size:30px;margin:24px 0 4px;text-align:center}h2{font-size:19px;margin:20px 0 8px}p{margin:4px 0}
+.muted{color:var(--muted);font-size:14px}.tengah{text-align:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:12px}
+input,textarea,button{font:inherit;width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin-top:10px}
+button{cursor:pointer;font-weight:600}
+.utama{background:var(--brand);border-color:var(--brand);color:var(--on)}
+.menu{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.menu button{padding:10px 2px;font-size:12px;margin:0}
+.menu span{display:block;font-size:26px}
+.baris{border-bottom:1px solid var(--line);padding:8px 0;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<section id="masuk">
+  <h1>🤲 SatuGenggam</h1>
+  <p class="tengah"><b>Selamat datang di SatuGenggam</b></p>
+  <p class="tengah muted">Bisnis Aldian · semua kebutuhan dalam satu genggaman</p>
+  <form class="card" id="login">
+    <input id="email" type="email" placeholder="Email" required autocomplete="email">
+    <input id="sandi" type="password" placeholder="Kata sandi (min. 6)" minlength="6" required autocomplete="current-password">
+    <button class="utama">Masuk</button>
+    <button type="button" id="daftar">Daftar akun baru</button>
+    <button type="button" id="google">Masuk dengan Google</button>
+    <button type="button" id="tamu">Pesan tanpa akun</button>
+    <p class="muted" id="pesan" role="alert"></p>
+  </form>
+</section>
+
+<section id="app" hidden>
+  <p id="halo"></p>
+  <h2>Mau pesan apa?</h2>
+  <div class="menu" id="menu"></div>
+  <form class="card" id="form" hidden>
+    <h2 id="judul" style="margin-top:0"></h2>
+    <input id="nama" placeholder="Nama Anda" required maxlength="50">
+    <textarea id="isi" rows="3" required maxlength="300"></textarea>
+    <input id="alamat" required maxlength="150">
+    <button class="utama">Pesan lewat WhatsApp</button>
+    <p class="muted">Harga dan ketersediaan dikonfirmasi lewat WhatsApp sebelum Anda membayar.</p>
+  </form>
+  <h2>Pesanan saya</h2>
+  <div class="card" id="riwayat"></div>
+  <button id="keluar">Keluar</button>
+</section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+var WA="6281237719492";
+var $=function(i){return document.getElementById(i)};
+var sb=window.supabase?supabase.createClient("https://xelsfqgzwhlojhsowkbi.supabase.co","sb_publishable_TXhWB98o8aFzLwYXFdEtxw_x9rN98XF"):null;
+
+// [ikon, nama, isi pesanan, alamat/keterangan]. Hapus baris layanan yang belum tersedia.
+var L=[
+["🍛","Makanan","Menu dan jumlahnya","Alamat antar"],
+["☕","Kopi","Jenis kopi dan jumlahnya","Alamat antar"],
+["🛵","Ojek","Jam dijemput","Alamat jemput dan tujuan"],
+["🛒","Belanja","Daftar belanjaan","Alamat antar"],
+["📦","Kirim","Barang yang dikirim","Alamat jemput dan tujuan"],
+["📱","Pulsa","Operator dan nominal","Nomor HP tujuan"],
+["✈️","Tiket","Rute, tanggal, jumlah orang","Nomor HP yang bisa dihubungi"],
+["💬","Lainnya","Tulis kebutuhan Anda","Alamat atau keterangan"]
+];
+var aktif,log=[];
+try{log=JSON.parse(localStorage.getItem("sg-pesanan"))||[]}catch(e){}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+
+function buka(nama){
+  $("halo").textContent=nama?"Halo, "+nama+" 👋":"Halo 👋";
+  $("masuk").hidden=true;$("app").hidden=false;gambar();
+}
+function gambar(){
+  $("riwayat").innerHTML=log.length?log.map(function(x){return '<div class="baris"><b>'+esc(x.l)+'</b> · '+esc(x.i)+'<br><span class="muted">'+esc(x.t)+'</span></div>'}).join(""):'<p class="muted">Belum ada pesanan.</p>';
+}
+$("menu").innerHTML=L.map(function(l,i){return '<button data-i="'+i+'"><span>'+l[0]+'</span>'+l[1]+'</button>'}).join("");
+$("menu").onclick=function(e){
+  var b=e.target.closest("button");if(!b)return;
+  aktif=L[b.dataset.i];$("form").hidden=false;
+  $("judul").textContent=aktif[0]+" "+aktif[1];
+  $("isi").value="";$("alamat").value="";
+  $("isi").placeholder=aktif[2];$("alamat").placeholder=aktif[3];
+  $("form").scrollIntoView({behavior:"smooth"});
+};
+$("form").onsubmit=function(e){
+  e.preventDefault();
+  var isi=$("isi").value.trim(),teks="Halo SatuGenggam, saya mau pesan.\n\nLayanan: "+aktif[1]+"\nNama: "+$("nama").value.trim()+"\nPesanan: "+isi+"\n"+aktif[3]+": "+$("alamat").value.trim();
+  log.unshift({l:aktif[1],i:isi,t:new Date().toLocaleString("id-ID")});log=log.slice(0,20);
+  try{localStorage.setItem("sg-pesanan",JSON.stringify(log))}catch(x){}
+  gambar();
+  location.href="https://wa.me/"+WA+"?text="+encodeURIComponent(teks);
+};
+
+function pesan(t){$("pesan").textContent=t}
+function siap(){if(!sb){pesan("Layanan login tidak termuat. Periksa internet.");return false}return true}
+function isian(){return {email:$("email").value.trim(),password:$("sandi").value}}
+$("login").onsubmit=async function(e){
+  e.preventDefault();if(!siap())return;pesan("Memproses…");
+  var r=await sb.auth.signInWithPassword(isian());
+  if(r.error)pesan("Gagal masuk: "+r.error.message);
+};
+$("daftar").onclick=async function(){
+  if(!siap()||!$("login").reportValidity())return;pesan("Memproses…");
+  var d=isian();d.options={emailRedirectTo:location.origin+location.pathname};
+  var r=await sb.auth.signUp(d);
+  if(r.error)pesan("Gagal daftar: "+r.error.message);
+  else if(!r.data.session)pesan("Cek email untuk konfirmasi, lalu masuk.");
+};
+$("google").onclick=async function(){
+  if(!siap())return;
+  var r=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname}});
+  if(r.error)pesan("Google belum bisa: "+r.error.message);
+};
+$("tamu").onclick=function(){buka("")};
+$("keluar").onclick=async function(){if(sb)await sb.auth.signOut();location.reload()};
+if(sb)sb.auth.onAuthStateChange(function(ev,s){if(s)buka(s.user.email.split("@")[0])});
+</script>
+</body>
+</html>
